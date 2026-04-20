@@ -1,0 +1,39 @@
+#!/bin/bash
+set -e
+
+# Step 1: Increase vm.max_map_count
+echo "Setting vm.max_map_count to 262144..."
+sudo sysctl -w vm.max_map_count=262144
+
+# Step 2: Persist the setting in /etc/sysctl.conf
+echo "Persisting vm.max_map_count in /etc/sysctl.conf..."
+if ! grep -q "vm.max_map_count" /etc/sysctl.conf; then
+    echo "vm.max_map_count=262144" | sudo tee -a /etc/sysctl.conf
+else
+    sudo sed -i 's/^vm.max_map_count=.*/vm.max_map_count=262144/' /etc/sysctl.conf
+fi
+
+# Step 3: Reload sysctl settings
+echo "Reloading sysctl settings..."
+sudo sysctl -p
+
+# Step 4: Clone Wazuh Docker repository
+echo "Cloning Wazuh Docker repository..."
+if [ ! -d "wazuh-docker" ]; then
+    git clone https://github.com/wazuh/wazuh-docker.git -b v4.14.4
+else
+    echo "Repository already exists. Skipping clone."
+fi
+
+cd wazuh-docker
+
+# Step 5: Generate indexer certificates
+echo "Generating indexer certificates..."
+docker compose -f generate-indexer-certs.yml run --rm generator
+
+# Step 6: Deploy Wazuh components
+echo "Deploying Wazuh components..."
+docker compose up -d
+
+echo "Wazuh installation completed success
+  fully!"
